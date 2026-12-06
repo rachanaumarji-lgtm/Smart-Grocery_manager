@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+  <title>Smart Grocery - Offline</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f7f4;
+      text-align: center;
+      padding: 60px 20px;
+      color: #166534;
+    }
+
+    .card {
+      background: white;
+      max-width: 500px;
+      margin: auto;
+      padding: 40px;
+      border-radius: 20px;
+    }
+
+    button {
+      background: #166534;
+      color: white;
+      border: none;
+      padding: 14px 25px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <h1>You are offline</h1>
+
+    <p>
+      Smart Grocery Manager requires a connection
+      to retrieve and update your grocery data.
+    </p>
+
+    <p>Please reconnect and try again.</p>
+
+    <button onclick="location.reload()">
+      Try Again
+    </button>
+  </div>
+</body>
+</html>
