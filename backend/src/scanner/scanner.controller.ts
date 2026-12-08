@@ -1,4 +1,4 @@
-
+import { RecordPriceDto } from './dto/record-price.dto';
 import {
   Controller,
   Get,
@@ -78,6 +78,20 @@ export class ScannerController {
       dto,
     );
   }
+  @Post('households/:id/items/:itemId/prices')
+recordPrice(
+  @Param('id', ParseUUIDPipe) id: string,
+  @Param('itemId', ParseUUIDPipe) itemId: string,
+  @Request() req: AuthenticatedRequest,
+  @Body() dto: RecordPriceDto,
+) {
+  return this.scanner.recordPrice(
+    id,
+    req.user.id,
+    itemId,
+    dto,
+  );
+}
 
   @Get('households/:id/items/:itemId/prices')
   getPrices(

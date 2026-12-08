@@ -4,6 +4,8 @@
 import { useState } from 'react';
 import HouseholdPicker from '@/components/HouseholdPicker';
 import { useFetch } from '@/hooks/useFetch';
+import { api } from '@/lib/api';
+import type { Unit } from '@/lib/types';
 import type {
   Item,
   PriceHistoryResponse,
@@ -22,6 +24,13 @@ import {
 export default function PricesPage() {
   const [householdId, setHouseholdId] = useState('');
   const [itemId, setItemId] = useState('');
+  const [price, setPrice] = useState('');
+const [quantity, setQuantity] = useState('1');
+const [storeName, setStoreName] = useState('');
+const [recordUnit, setRecordUnit] = useState<Unit | ''>('');
+const [busy, setBusy] = useState(false);
+const [error, setError] = useState('');
+const [success, setSuccess] = useState('');
 
   const base = householdId
     ? `/households/${householdId}`
@@ -47,6 +56,59 @@ export default function PricesPage() {
       : null;
 
   const currency = data?.currency || 'INR';
+  async function recordPrice() {
+  if (!base || !selectedItem || busy) return;
+
+  setError('');
+  setSuccess('');
+
+  const amount = Number(price);
+  const qty = Number(quantity);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    setError('Enter a valid price');
+    return;
+  }
+
+  if (!Number.isFinite(qty) || qty <= 0) {
+    setError('Enter a valid quantity');
+    return;
+  }
+
+  setBusy(true);
+
+  try {
+    await api(
+      `${base}/items/${selectedItem.id}/prices`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          price: amount,
+          quantity: qty,
+          unit: recordUnit || selectedItem.defaultUnit,
+          currency: 'INR',
+          ...(storeName.trim()
+            ? { storeName: storeName.trim() }
+            : {}),
+        }),
+      },
+    );
+
+    setPrice('');
+    setQuantity('1');
+    setStoreName('');
+    setSuccess('Price recorded successfully!');
+    prices.refetch();
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : 'Unable to record price',
+    );
+  } finally {
+    setBusy(false);
+  }
+}
 
   function money(value: number | null | undefined) {
     if (value === null || value === undefined) {
@@ -127,7 +189,12 @@ export default function PricesPage() {
 
           <select
             value={selectedItem?.id || ''}
-            onChange={(e) => setItemId(e.target.value)}
+            onChange={(e) => {
+  setItemId(e.target.value);
+  setRecordUnit('');
+  setError('');
+  setSuccess('');
+}}
             className="mt-2 w-full rounded-lg border p-3"
           >
             <option value="" disabled>
@@ -142,7 +209,98 @@ export default function PricesPage() {
           </select>
         </div>
       )}
+{householdId && selectedItem && (
+  <form
+    className="mb-6 rounded-xl bg-white p-5 shadow-sm"
+    onSubmit={(e) => {
+      e.preventDefault();
+      void recordPrice();
+    }}
+  >
+    <h2 className="mb-4 text-xl font-bold text-green-800">
+      Record Price
+    </h2>
 
+    <div className="grid gap-3 md:grid-cols-2">
+      <label className="text-sm">
+        Total price (₹)
+        <input
+          required
+          type="number"
+          min="0.01"
+          step="0.01"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          placeholder="e.g. 350"
+          className="mt-1 w-full rounded-lg border p-3"
+        />
+      </label>
+
+      <label className="text-sm">
+        Quantity
+        <input
+          required
+          type="number"
+          min="0.001"
+          step="0.001"
+          value={quantity}
+          onChange={(e) => setQuantity(e.target.value)}
+          className="mt-1 w-full rounded-lg border p-3"
+        />
+      </label>
+
+      <label className="text-sm">
+        Unit
+        <select
+          value={recordUnit || selectedItem.defaultUnit}
+          onChange={(e) =>
+            setRecordUnit(e.target.value as Unit)
+          }
+          className="mt-1 w-full rounded-lg border p-3"
+        >
+          {[
+            'PIECE',
+            'GRAM',
+            'KILOGRAM',
+            'MILLILITER',
+            'LITER',
+            'PACKET',
+            'BOTTLE',
+            'DOZEN',
+          ].map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+      </label>
+
+      <label className="text-sm">
+        Store name (optional)
+        <input
+          value={storeName}
+          onChange={(e) => setStoreName(e.target.value)}
+          placeholder="e.g. DMart"
+          className="mt-1 w-full rounded-lg border p-3"
+        />
+      </label>
+    </div>
+
+    <button
+      type="submit"
+      disabled={busy}
+      className="mt-4 rounded-lg bg-green-700 px-5 py-3 text-white disabled:opacity-50"
+    >
+      {busy ? 'Saving...' : 'Record Price'}
+    </button>
+
+    {error && (
+      <p className="mt-3 text-red-700">{error}</p>
+    )}
+
+    {success && (
+      <p className="mt-3 text-green-700">{success}</p>
+    )}
+  </form>
+)}
       {(items.loading || prices.loading) && (
         <p>Loading price history...</p>
       )}

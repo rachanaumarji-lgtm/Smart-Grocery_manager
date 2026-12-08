@@ -18,6 +18,7 @@ export default function PantryPage() {
   const [filter, setFilter] = useState('ALL');
   const [itemId, setItemId] = useState('');
   const [quantity, setQuantity] = useState('1');
+  const [purchasePrice, setPurchasePrice] = useState('');
   const [unit, setUnit] = useState<Unit>('PIECE');
   const [expiryDate, setExpiryDate] = useState('');
   const [consumeQuantity, setConsumeQuantity] = useState('1');
@@ -130,30 +131,44 @@ export default function PantryPage() {
   }
 
   async function addLot() {
-    if (!base || !itemId) return;
+  if (!base || !itemId) return;
 
-    const amount = Number(quantity);
+  const amount = Number(quantity);
+  const price = Number(purchasePrice);
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError('Enter a valid quantity');
-      return;
-    }
-
-    await runAction(async () => {
-      await api(`${base}/lots`, {
-        method: 'POST',
-        body: JSON.stringify({
-          itemId,
-          quantity: amount,
-          unit,
-          ...(expiryDate ? { expiryDate } : {}),
-        }),
-      });
-
-      setQuantity('1');
-      setExpiryDate('');
-    });
+  if (!Number.isFinite(amount) || amount <= 0) {
+    setError('Enter a valid quantity');
+    return;
   }
+
+  if (
+    purchasePrice.trim() &&
+    (!Number.isFinite(price) || price <= 0)
+  ) {
+    setError('Enter a valid purchase price');
+    return;
+  }
+
+  await runAction(async () => {
+    await api(`${base}/lots`, {
+      method: 'POST',
+      body: JSON.stringify({
+        itemId,
+        quantity: amount,
+        unit,
+        ...(expiryDate ? { expiryDate } : {}),
+        ...(purchasePrice.trim()
+          ? { purchasePrice: price }
+          : {}),
+      }),
+    });
+
+    setQuantity('1');
+    setExpiryDate('');
+    setPurchasePrice('');
+    setSuccess('Stock added successfully');
+  });
+}
 
   async function consumeStock() {
     if (!base || !itemId) return;
@@ -189,11 +204,13 @@ export default function PantryPage() {
       </p>
 
       <HouseholdPicker onChange={(id) => {
-        setHouseholdId(id);
-        setItemId('');
-        setSuccess('');
-        setError('');
-      }} />
+  if (id !== householdId) {
+    setHouseholdId(id);
+    setItemId('');
+    setSuccess('');
+    setError('');
+  }
+}} />
 
       {(error || lots.error || items.error) && (
         <p className="mb-4 rounded-lg bg-red-100 p-3 text-red-800">
@@ -323,7 +340,19 @@ export default function PantryPage() {
                   onChange={(e) => setExpiryDate(e.target.value)}
                   className="mb-3 w-full rounded-lg border p-3"
                 />
+<label className="text-sm">
+  Total purchase price (₹, optional)
+</label>
 
+<input
+  type="number"
+  min="0.01"
+  step="0.01"
+  placeholder="e.g. 350"
+  value={purchasePrice}
+  onChange={(e) => setPurchasePrice(e.target.value)}
+  className="mb-3 w-full rounded-lg border p-3"
+/>
                 <button
                   disabled={busy || !itemId}
                   onClick={addLot}

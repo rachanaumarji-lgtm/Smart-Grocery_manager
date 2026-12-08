@@ -1,5 +1,6 @@
 
 import type {} from 'multer';
+import { RecordPriceDto } from './dto/record-price.dto';
 import {
   Injectable,
   BadRequestException,
@@ -442,7 +443,60 @@ export class ScannerService {
       throw error;
     }
   }
+async recordPrice(
+  householdId: string,
+  userId: string,
+  itemId: string,
+  dto: RecordPriceDto,
+) {
+  await this.households.requireMembership(
+    householdId,
+    userId,
+  );
 
+  const item = await this.prisma.item.findFirst({
+    where: {
+      id: itemId,
+      householdId,
+    },
+  });
+
+  if (!item) {
+    throw new NotFoundException('Item not found');
+  }
+
+  convertQuantity(
+    dto.quantity,
+    dto.unit,
+    item.defaultUnit,
+  );
+
+  const record = await this.prisma.priceHistory.create({
+    data: {
+      itemId: item.id,
+      price: dto.price,
+      quantity: dto.quantity,
+      unit: dto.unit,
+      currency: dto.currency || 'INR',
+      storeName: dto.storeName?.trim() || null,
+      source: 'MANUAL',
+      recordedAt: new Date(),
+    },
+  });
+
+  return {
+    success: true,
+    message: 'Price recorded successfully',
+    id: record.id,
+    itemId: record.itemId,
+    price: Number(record.price),
+    quantity: Number(record.quantity),
+    unit: record.unit,
+    currency: record.currency,
+    storeName: record.storeName,
+    recordedAt: record.recordedAt,
+  };
+}
   async getPrices(
   householdId: string,
   userId: string,
