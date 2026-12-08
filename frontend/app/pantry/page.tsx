@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -10,6 +9,11 @@ import type { InventoryLot, Item, Unit } from '@/lib/types';
 
 export default function PantryPage() {
   const [householdId, setHouseholdId] = useState('');
+  const [newName, setNewName] = useState('');
+  const [newUnit, setNewUnit] = useState<Unit>('PIECE');
+  const [threshold, setThreshold] = useState('0');
+  const [aisle, setAisle] = useState('');
+  const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('ALL');
   const [itemId, setItemId] = useState('');
@@ -81,6 +85,7 @@ export default function PantryPage() {
   async function runAction(action: () => Promise<unknown>) {
     setBusy(true);
     setError('');
+    setSuccess('');
 
     try {
       await action();
@@ -92,6 +97,36 @@ export default function PantryPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function createItem() {
+    if (!base || busy) return;
+    const name = newName.trim();
+    const lowStockThreshold = Number(threshold);
+    if (name.length < 2 || name.length > 100) {
+      setError('Enter an item name of 2 to 100 characters');
+      return;
+    }
+    if (!threshold.trim() || !Number.isFinite(lowStockThreshold) || lowStockThreshold < 0) {
+      setError('Enter a valid non-negative low-stock threshold');
+      return;
+    }
+    await runAction(async () => {
+      await api(`${base}/items`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          defaultUnit: newUnit,
+          lowStockThreshold,
+          ...(aisle.trim() ? { preferredAisle: aisle.trim() } : {}),
+        }),
+      });
+      items.refetch();
+      setNewName('');
+      setThreshold('0');
+      setAisle('');
+      setSuccess(`${name} created. Select it below to add stock.`);
+    });
   }
 
   async function addLot() {
@@ -153,7 +188,12 @@ export default function PantryPage() {
         Monitor your stock and use groceries before they expire.
       </p>
 
-      <HouseholdPicker onChange={setHouseholdId} />
+      <HouseholdPicker onChange={(id) => {
+        setHouseholdId(id);
+        setItemId('');
+        setSuccess('');
+        setError('');
+      }} />
 
       {(error || lots.error || items.error) && (
         <p className="mb-4 rounded-lg bg-red-100 p-3 text-red-800">
@@ -185,6 +225,41 @@ export default function PantryPage() {
               </p>
             </div>
           </div>
+
+          <form
+            className="mb-6 rounded-xl bg-white p-5 shadow-sm"
+            onSubmit={(e) => { e.preventDefault(); void createItem(); }}
+          >
+            <h2 className="mb-4 text-lg font-bold text-green-800">Create New Grocery Item</h2>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="text-sm">Item name
+                <input required minLength={2} maxLength={100} value={newName}
+                  onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Milk"
+                  className="mt-1 w-full rounded-lg border p-3" />
+              </label>
+              <label className="text-sm">Default unit
+                <select value={newUnit} onChange={(e) => setNewUnit(e.target.value as Unit)}
+                  className="mt-1 w-full rounded-lg border p-3">
+                  {['PIECE', 'GRAM', 'KILOGRAM', 'MILLILITER', 'LITER', 'PACKET', 'BOTTLE', 'DOZEN'].map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">Low-stock threshold
+                <input required type="number" min="0" step="0.001" value={threshold}
+                  onChange={(e) => setThreshold(e.target.value)}
+                  className="mt-1 w-full rounded-lg border p-3" />
+              </label>
+              <label className="text-sm">Preferred aisle (optional)
+                <input value={aisle} onChange={(e) => setAisle(e.target.value)}
+                  placeholder="e.g. Dairy" className="mt-1 w-full rounded-lg border p-3" />
+              </label>
+            </div>
+            <button type="submit" disabled={busy} className="mt-4 rounded-lg bg-green-700 px-5 py-3 text-white disabled:opacity-50">
+              Create Item
+            </button>
+            {success && <p role="status" className="mt-3 text-green-700">{success}</p>}
+          </form>
 
           <div className="mb-6 rounded-xl bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-lg font-bold">Manage stock</h2>
